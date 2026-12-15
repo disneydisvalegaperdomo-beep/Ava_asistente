@@ -1,0 +1,1730 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AVA — Asistente Virtual Inteligente</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js para el núcleo holográfico 3D -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Lucide Icons (opcional, con respaldo SVG integrado) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+    <script>
+        if (window.tailwind) {
+            tailwind.config = {
+                theme: {
+                    extend: {
+                        fontFamily: {
+                            sans: ['Inter', 'sans-serif'],
+                            mono: ['JetBrains Mono', 'monospace'],
+                        },
+                        colors: {
+                            ava: {
+                                bg: '#050c14',
+                                panel: '#081320',
+                                card: '#0c1c2e',
+                                border: 'rgba(34, 211, 238, 0.16)',
+                                cyan: '#22d3ee',
+                                teal: '#14b8a6',
+                                glow: '#06b6d4'
+                            }
+                        },
+                        animation: {
+                            'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                            'spin-slow': 'spin 18s linear infinite',
+                            'spin-reverse-slow': 'spin-reverse 24s linear infinite',
+                        },
+                        keyframes: {
+                            'spin-reverse': {
+                                from: { transform: 'rotate(360deg)' },
+                                to: { transform: 'rotate(0deg)' },
+                            }
+                        }
+                    }
+                }
+            };
+        }
+    </script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #050c14;
+            background-image: 
+                radial-gradient(circle at 42% 38%, rgba(14, 116, 144, 0.2) 0%, rgba(5, 12, 20, 0) 55%),
+                radial-gradient(circle at 85% 20%, rgba(20, 184, 166, 0.09) 0%, rgba(5, 12, 20, 0) 45%);
+            color: #e2e8f0;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            overflow-x: hidden;
+            margin: 0;
+        }
+
+        /* Scrollbar personalizada futurista */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(8, 19, 32, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(34, 211, 238, 0.25);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(34, 211, 238, 0.5);
+        }
+
+        /* Efectos de brillo y cristal */
+        .glass-panel {
+            background: linear-gradient(160deg, rgba(11, 25, 42, 0.78) 0%, rgba(6, 15, 26, 0.92) 100%);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(34, 211, 238, 0.18);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        }
+
+        .cyan-glow-text {
+            text-shadow: 0 0 22px rgba(34, 211, 238, 0.35);
+        }
+
+        .input-glow:focus-within {
+            border-color: rgba(34, 211, 238, 0.55);
+            box-shadow: 0 0 24px rgba(34, 211, 238, 0.18), inset 0 0 12px rgba(34, 211, 238, 0.06);
+        }
+
+        /* Barras de ecualizador de voz */
+        .eq-bar {
+            width: 3px;
+            border-radius: 9999px;
+            background: #22d3ee;
+            transition: height 0.15s ease;
+        }
+
+        @keyframes eqWave {
+            0%, 100% { height: 5px; }
+            50% { height: 18px; }
+        }
+
+        .listening .eq-bar:nth-child(1) { animation: eqWave 0.7s infinite 0.0s; }
+        .listening .eq-bar:nth-child(2) { animation: eqWave 0.7s infinite 0.15s; }
+        .listening .eq-bar:nth-child(3) { animation: eqWave 0.7s infinite 0.3s; }
+        .listening .eq-bar:nth-child(4) { animation: eqWave 0.7s infinite 0.1s; }
+        .listening .eq-bar:nth-child(5) { animation: eqWave 0.7s infinite 0.25s; }
+        .listening .eq-bar:nth-child(6) { animation: eqWave 0.7s infinite 0.05s; }
+
+        .speaking .eq-bar {
+            background: #2dd4bf;
+        }
+        .speaking .eq-bar:nth-child(1) { animation: eqWave 0.45s infinite 0.1s; }
+        .speaking .eq-bar:nth-child(2) { animation: eqWave 0.45s infinite 0.25s; }
+        .speaking .eq-bar:nth-child(3) { animation: eqWave 0.45s infinite 0.0s; }
+        .speaking .eq-bar:nth-child(4) { animation: eqWave 0.45s infinite 0.3s; }
+        .speaking .eq-bar:nth-child(5) { animation: eqWave 0.45s infinite 0.15s; }
+        .speaking .eq-bar:nth-child(6) { animation: eqWave 0.45s infinite 0.2s; }
+
+        /* Halo ambiental detrás del núcleo 3D */
+        .core-ambient-halo {
+            background: radial-gradient(circle, rgba(34, 211, 238, 0.28) 0%, rgba(20, 184, 166, 0.12) 42%, rgba(5, 12, 20, 0) 70%);
+            transition: transform 0.6s ease, opacity 0.6s ease;
+        }
+        .core-active .core-ambient-halo {
+            transform: scale(1.18);
+            opacity: 1;
+        }
+
+        @keyframes pulseCoreFallback {
+            0%, 100% { transform: scale(1); filter: brightness(1); }
+            50% { transform: scale(1.04); filter: brightness(1.18); }
+        }
+        .fallback-core-orb {
+            animation: pulseCoreFallback 4s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-cyan-500/30 selection:text-cyan-200">
+
+    <!-- Notificación Toast flotante -->
+    <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 w-max max-w-[92vw]"></div>
+
+    <!-- BARRA SUPERIOR -->
+    <header class="w-full px-4 sm:px-6 pt-3 pb-2 flex items-center justify-between z-20">
+        <!-- Logo AVA + Tag -->
+        <div class="flex items-center gap-2.5 sm:gap-3">
+            <div class="w-8 h-8 rounded-full bg-cyan-500/10 border border-cyan-400/40 flex items-center justify-center shadow-[0_0_15px_rgba(34,211,238,0.25)]">
+                <div class="w-3.5 h-3.5 rounded-full border-2 border-cyan-300 animate-pulse"></div>
+            </div>
+            <div class="flex items-baseline gap-2">
+                <span class="font-semibold tracking-[0.28em] text-sm sm:text-base text-slate-100">AVA</span>
+                <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-cyan-950/70 text-cyan-300/80 border border-cyan-500/20 hidden sm:inline-block">Teckal OS v2.6</span>
+            </div>
+        </div>
+
+        <!-- Selector Central: Trabajar / Presentar -->
+        <div class="flex items-center bg-[#091625]/90 p-1 rounded-full border border-cyan-500/20 shadow-inner">
+            <button id="tab-trabajar" type="button" onclick="switchMode('trabajar')" class="px-3.5 sm:px-5 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-all duration-300 bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 shadow-[0_0_15px_rgba(34,211,238,0.2)]">
+                Trabajar
+            </button>
+            <button id="tab-presentar" type="button" onclick="switchMode('presentar')" class="px-3.5 sm:px-5 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-all duration-300 text-slate-400 hover:text-slate-200 border border-transparent">
+                Presentar
+            </button>
+        </div>
+
+        <!-- Indicador de estado y acceso directo a configuración -->
+        <div class="flex items-center gap-2 text-xs text-slate-400">
+            <span class="hidden md:inline-block font-mono text-[11px] text-cyan-400/80" id="live-clock">--:--</span>
+            <button type="button" onclick="openSettingsModal()" id="connection-status-pill" title="Configurar conexión con Gemini" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-950/40 hover:bg-amber-900/50 border border-amber-500/25 transition-all cursor-pointer">
+                <span id="status-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                <span id="status-label" class="text-[11px] text-amber-200/90 hidden sm:inline">Modo Demo</span>
+            </button>
+            <button type="button" onclick="openSettingsModal()" title="Configuración de AVA" class="p-2 rounded-full bg-cyan-950/60 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/25 transition-all">
+                <!-- SVG engranaje inline garantizado -->
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="3"></circle>
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- MODAL DE CONFIGURACIÓN FUTURISTA -->
+    <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-[#03080f]/85 backdrop-blur-md">
+        <div class="glass-panel w-full max-w-md max-h-[90vh] flex flex-col rounded-2xl border border-cyan-400/30 shadow-[0_0_50px_rgba(6,182,212,0.2)] overflow-hidden">
+            <!-- Cabecera del Modal -->
+            <div class="px-5 py-4 border-b border-cyan-500/15 flex items-center justify-between bg-cyan-950/30 shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center text-cyan-300">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line>
+                            <line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line>
+                            <line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line>
+                            <line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line>
+                            <line x1="17" y1="16" x2="23" y2="16"></line>
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-semibold text-slate-100 tracking-wide">Configuración del Núcleo</h3>
+                        <p class="text-[11px] text-cyan-300/70">Gemini API, música, voz y hogar</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeSettingsModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 transition-colors">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Cuerpo desplazable del Modal -->
+            <div class="p-5 space-y-4 overflow-y-auto">
+                <!-- Estado actual de la conexión -->
+                <div id="modal-status-banner" class="p-3 rounded-xl bg-amber-500/10 border border-amber-400/25 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span id="modal-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                        <span id="modal-status-text" class="text-xs font-medium text-amber-200">Modo Demo (Sin API Key guardada)</span>
+                    </div>
+                    <span class="text-[10px] font-mono text-slate-400">gemini-3.5-flash-lite</span>
+                </div>
+
+                <!-- Campo Nombre de Usuario -->
+                <div class="space-y-1.5">
+                    <label for="user-name-input" class="block text-xs font-medium text-slate-300">
+                        Tu nombre (para el saludo)
+                    </label>
+                    <input 
+                        type="text" 
+                        id="user-name-input" 
+                        placeholder="Andrea" 
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-[#050d17] border border-cyan-500/25 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400/60 transition-all"
+                    />
+                </div>
+
+                <!-- Campo API Key -->
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between">
+                        <label for="gemini-key-input" class="block text-xs font-medium text-slate-300">
+                            Clave de API de Gemini (Google AI Studio)
+                        </label>
+                        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[11px] text-cyan-400 hover:text-cyan-300 underline underline-offset-2">
+                            Obtener clave ↗
+                        </a>
+                    </div>
+                    <div class="relative flex items-center">
+                        <input 
+                            type="password" 
+                            id="gemini-key-input" 
+                            placeholder="AIzaSy..." 
+                            autocomplete="off"
+                            class="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-[#050d17] border border-cyan-500/25 text-sm font-mono text-cyan-100 placeholder-slate-600 focus:outline-none focus:border-cyan-400/60 transition-all"
+                        />
+                        <button type="button" onclick="toggleKeyVisibility()" title="Mostrar u ocultar clave" class="absolute right-2.5 p-1.5 text-slate-400 hover:text-cyan-300 transition-colors">
+                            <svg id="eye-svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                <circle cx="12" cy="12" r="3"></circle>
+                            </svg>
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-slate-400 leading-relaxed">
+                        Incluye búsqueda en Google y fecha actual. Se guarda solo en este navegador (<code class="text-cyan-300/80">localStorage</code>).
+                    </p>
+                </div>
+
+                <!-- Plataforma de Música Preferida -->
+                <div class="space-y-1.5 pt-1 border-t border-cyan-500/15">
+                    <label class="block text-xs font-medium text-slate-300">
+                        Plataforma de música predeterminada
+                    </label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" id="pref-youtube-btn" onclick="selectMusicPlatform('youtube')" class="py-2 px-3 rounded-xl text-xs font-medium border border-cyan-400/50 bg-cyan-500/20 text-cyan-100 flex items-center justify-center gap-1.5 transition-all">
+                            <span>▶</span> YouTube
+                        </button>
+                        <button type="button" id="pref-spotify-btn" onclick="selectMusicPlatform('spotify')" class="py-2 px-3 rounded-xl text-xs font-medium border border-cyan-500/20 bg-[#050d17] text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5 transition-all">
+                            <span>🎵</span> Spotify
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-slate-400">
+                        También puedes pedir por voz o texto: <em>"Pon música de Shakira en Spotify"</em> o <em>"Pon Coldplay en YouTube"</em>.
+                    </p>
+                </div>
+
+                <!-- Ajustes de Voz -->
+                <div class="space-y-2 pt-1 border-t border-cyan-500/15">
+                    <div class="flex items-center justify-between">
+                        <label for="voice-select" class="block text-xs font-medium text-slate-300">
+                            Voz de AVA
+                        </label>
+                        <button type="button" onclick="testAvaVoice()" class="text-[11px] text-cyan-300 hover:text-cyan-200 underline underline-offset-2">
+                            Probar voz 🔊
+                        </button>
+                    </div>
+                    <select id="voice-select" class="w-full px-3 py-2 rounded-xl bg-[#050d17] border border-cyan-500/25 text-xs text-slate-200 focus:outline-none focus:border-cyan-400/60">
+                        <option value="">Automática (Español)</option>
+                    </select>
+                    <div class="grid grid-cols-2 gap-3 pt-1">
+                        <div>
+                            <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+                                <span>Velocidad</span>
+                                <span id="rate-val" class="font-mono text-cyan-300">1.0x</span>
+                            </div>
+                            <input type="range" id="voice-rate" min="0.7" max="1.4" step="0.05" value="1.0" oninput="document.getElementById('rate-val').textContent = this.value + 'x'" class="w-full accent-cyan-400">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+                                <span>Tono</span>
+                                <span id="pitch-val" class="font-mono text-cyan-300">1.0</span>
+                            </div>
+                            <input type="range" id="voice-pitch" min="0.7" max="1.3" step="0.05" value="1.0" oninput="document.getElementById('pitch-val').textContent = this.value" class="w-full accent-cyan-400">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Webhooks opcionales de Hogar Inteligente (Google Home / IFTTT / Make) -->
+                <div class="space-y-2 pt-1 border-t border-cyan-500/15">
+                    <span class="block text-xs font-medium text-slate-300">
+                        Webhooks Hogar Inteligente (Opcional — IFTTT / Make)
+                    </span>
+                    <input 
+                        type="url" 
+                        id="webhook-lights-input" 
+                        placeholder="URL Webhook Prender luces (https://...)" 
+                        class="w-full px-3 py-2 rounded-xl bg-[#050d17] border border-cyan-500/20 text-xs font-mono text-slate-200 placeholder-slate-600 focus:outline-none focus:border-cyan-400/60"
+                    />
+                    <input 
+                        type="url" 
+                        id="webhook-home-input" 
+                        placeholder="URL Webhook Modo casa (https://...)" 
+                        class="w-full px-3 py-2 rounded-xl bg-[#050d17] border border-cyan-500/20 text-xs font-mono text-slate-200 placeholder-slate-600 focus:outline-none focus:border-cyan-400/60"
+                    />
+                </div>
+
+                <!-- Resultado de prueba de conexión -->
+                <div id="test-result-box" class="hidden p-2.5 rounded-xl text-xs border"></div>
+            </div>
+
+            <!-- Pie / Botones de acción del Modal -->
+            <div class="px-5 py-3.5 bg-[#050c14]/80 border-t border-cyan-500/15 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <button type="button" onclick="deleteApiKey()" class="px-3 py-2 rounded-xl text-xs font-medium text-rose-300 hover:bg-rose-500/15 border border-rose-500/25 transition-all flex items-center gap-1.5">
+                    Eliminar clave
+                </button>
+
+                <div class="flex items-center gap-2 ml-auto">
+                    <button type="button" id="test-key-btn" onclick="testGeminiConnection()" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-cyan-950/80 hover:bg-cyan-900/80 text-cyan-200 border border-cyan-500/30 transition-all flex items-center gap-1.5">
+                        Probar API
+                    </button>
+                    <button type="button" onclick="saveSettings()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-[0_0_18px_rgba(34,211,238,0.35)] transition-all flex items-center gap-1.5">
+                        Guardar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="flex-1 w-full max-w-[1600px] mx-auto px-3 sm:px-6 py-2 flex flex-col lg:flex-row gap-4 lg:gap-6 items-stretch relative">
+
+        <!-- BARRA DE NAVEGACIÓN (4 ICONOS: CASA, CHAT, CONFIGURACIÓN/ENGRANAJE, AGENDA) -->
+        <aside class="flex lg:flex-col items-center justify-between lg:justify-start gap-2 sm:gap-4 py-2 px-3 lg:px-1.5 lg:py-4 rounded-2xl glass-panel lg:w-14 shrink-0 order-2 lg:order-1">
+            <div class="flex lg:flex-col items-center gap-2 sm:gap-3 w-full justify-around lg:justify-start">
+                <!-- 1. Inicio / Núcleo -->
+                <button type="button" onclick="setActiveNav(this, 'Núcleo central activo')" title="Inicio / Núcleo" class="nav-btn active p-2.5 rounded-xl bg-cyan-500/15 text-cyan-300 border border-cyan-400/30 transition-all">
+                    <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                        <polyline points="9 22 9 12 15 12 15 22"></polyline>
+                    </svg>
+                </button>
+                <!-- 2. Conversación -->
+                <button type="button" onclick="setActiveNav(this, 'Modo conversación contextual'); document.getElementById('user-input').focus();" title="Conversación" class="nav-btn p-2.5 rounded-xl text-slate-400 hover:text-cyan-300 hover:bg-cyan-500/10 transition-all">
+                    <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                    </svg>
+                </button>
+                <!-- 3. Configuración (Engranaje) -->
+                <button type="button" onclick="openSettingsModal()" title="Configuración y API Key" class="nav-btn p-2.5 rounded-xl text-slate-400 hover:text-cyan-300 hover:bg-cyan-500/10 transition-all">
+                    <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect>
+                        <rect x="9" y="9" width="6" height="6"></rect>
+                        <line x1="9" y1="1" x2="9" y2="4"></line><line x1="15" y1="1" x2="15" y2="4"></line>
+                        <line x1="9" y1="20" x2="9" y2="23"></line><line x1="15" y1="20" x2="15" y2="23"></line>
+                        <line x1="20" y1="9" x2="23" y2="9"></line><line x1="20" y1="14" x2="23" y2="14"></line>
+                        <line x1="1" y1="9" x2="4" y2="9"></line><line x1="1" y1="14" x2="4" y2="14"></line>
+                    </svg>
+                </button>
+                <!-- 4. Agenda -->
+                <button type="button" onclick="setActiveNav(this, 'Consultando agenda'); triggerQuickCommand('¿Qué fecha es hoy y qué pendientes tengo?')" title="Agenda y Contexto" class="nav-btn p-2.5 rounded-xl text-slate-400 hover:text-cyan-300 hover:bg-cyan-500/10 transition-all">
+                    <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                        <line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line>
+                        <line x1="3" y1="10" x2="21" y2="10"></line>
+                    </svg>
+                </button>
+            </div>
+        </aside>
+
+        <!-- ÁREA CENTRAL: SALUDO + NÚCLEO HOLOGRÁFICO 3D + BARRA DE ENTRADA -->
+        <section id="center-stage" class="flex-1 flex flex-col justify-between relative min-h-[400px] sm:min-h-[480px] lg:min-h-[540px] order-1 lg:order-2">
+
+            <!-- Saludo Superior y Píldoras Rápidas -->
+            <div class="pt-1 sm:pt-2 px-1 sm:px-2 z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+                <div>
+                    <h1 id="greeting-title" class="text-2xl sm:text-4xl lg:text-[40px] font-semibold tracking-tight text-cyan-100 cyan-glow-text leading-tight">
+                        Buenas tardes, Andrea.
+                    </h1>
+                    <p id="greeting-subtitle" class="text-xs sm:text-sm text-cyan-300/75 mt-1 font-normal">
+                        Tu próxima decisión, con contexto.
+                    </p>
+                </div>
+
+                <!-- Píldoras rápidas de acción -->
+                <div id="quick-chips" class="flex flex-wrap gap-1.5 mt-1 sm:mt-0">
+                    <button type="button" onclick="triggerQuickCommand('Prende las luces')" class="text-[11px] px-2.5 py-1 rounded-full bg-cyan-950/70 hover:bg-cyan-900/80 text-cyan-200 border border-cyan-500/25 transition-all">
+                        💡 Prender luces
+                    </button>
+                    <button type="button" onclick="triggerQuickCommand('Activa el Modo casa')" class="text-[11px] px-2.5 py-1 rounded-full bg-cyan-950/70 hover:bg-cyan-900/80 text-cyan-200 border border-cyan-500/25 transition-all">
+                        🏠 Modo casa
+                    </button>
+                    <button type="button" onclick="triggerQuickCommand('Pon música relajante')" class="text-[11px] px-2.5 py-1 rounded-full bg-cyan-950/70 hover:bg-cyan-900/80 text-cyan-200 border border-cyan-500/25 transition-all">
+                        🎵 Música
+                    </button>
+                    <button type="button" onclick="triggerQuickCommand('¿Qué fecha es hoy?')" class="text-[11px] px-2.5 py-1 rounded-full bg-cyan-950/70 hover:bg-cyan-900/80 text-cyan-200 border border-cyan-500/25 transition-all">
+                        📅 Agenda
+                    </button>
+                </div>
+            </div>
+
+            <!-- CONTENEDOR DEL NÚCLEO HOLOGRÁFICO 3D -->
+            <div id="core-wrapper" class="relative flex-1 flex items-center justify-center my-2 select-none min-h-[220px]">
+                <!-- Resplandor radial ambiental -->
+                <div class="core-ambient-halo absolute w-60 h-60 sm:w-80 sm:h-80 lg:w-96 lg:h-96 rounded-full pointer-events-none"></div>
+
+                <!-- Anillos orbitales SVG decorativos alrededor del Canvas 3D -->
+                <div class="absolute w-52 h-52 sm:w-72 sm:h-72 lg:w-80 lg:h-80 pointer-events-none flex items-center justify-center">
+                    <svg class="w-full h-full animate-spin-slow opacity-70" viewBox="0 0 300 300" fill="none">
+                        <ellipse cx="150" cy="150" rx="132" ry="56" transform="rotate(-28 150 150)" stroke="url(#cyanGrad1)" stroke-width="1.2" stroke-dasharray="6 4"/>
+                        <circle cx="265" cy="88" r="3.5" fill="#67e8f9"/>
+                        <circle cx="35" cy="212" r="2.5" fill="#2dd4bf"/>
+                        <defs>
+                            <linearGradient id="cyanGrad1" x1="0" y1="0" x2="300" y2="300">
+                                <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.9"/>
+                                <stop offset="50%" stop-color="#0ea5e9" stop-opacity="0.2"/>
+                                <stop offset="100%" stop-color="#2dd4bf" stop-opacity="0.9"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                </div>
+
+                <div class="absolute w-52 h-52 sm:w-72 sm:h-72 lg:w-80 lg:h-80 pointer-events-none flex items-center justify-center">
+                    <svg class="w-full h-full animate-spin-reverse-slow opacity-65" viewBox="0 0 300 300" fill="none">
+                        <ellipse cx="150" cy="150" rx="134" ry="54" transform="rotate(32 150 150)" stroke="url(#cyanGrad2)" stroke-width="1.2"/>
+                        <circle cx="258" cy="216" r="3" fill="#22d3ee"/>
+                        <defs>
+                            <linearGradient id="cyanGrad2" x1="300" y1="0" x2="0" y2="300">
+                                <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.85"/>
+                                <stop offset="50%" stop-color="#22d3ee" stop-opacity="0.15"/>
+                                <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.85"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                </div>
+
+                <!-- Canvas Three.js para el núcleo orgánico fluido (con respaldo automático si WebGL no está disponible) -->
+                <div id="three-container" onclick="toggleVoiceRecognition()" title="Toca para hablar con AVA" class="w-52 h-52 sm:w-72 sm:h-72 lg:w-80 lg:h-80 cursor-pointer relative z-10 flex items-center justify-center"></div>
+
+                <!-- Tarjeta flotante contextual izquierda -->
+                <div id="context-badge" class="hidden sm:flex items-center gap-3 px-3.5 py-2 rounded-xl glass-panel absolute left-1 lg:left-2 bottom-8 z-20 border-cyan-500/20">
+                    <span class="text-xs text-slate-300 font-medium" id="context-badge-text">Contexto activo</span>
+                    <span class="flex items-center gap-1.5 text-[11px] text-emerald-300 font-mono">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+                        Ahora
+                    </span>
+                </div>
+            </div>
+
+            <!-- INDICADOR DE ESTADO DE VOZ Y ECUALIZADOR -->
+            <div class="flex flex-col items-center justify-center mb-2 z-10">
+                <div id="voice-visualizer" class="flex items-center justify-center gap-1 h-5 mb-1">
+                    <span class="eq-bar h-1.5"></span>
+                    <span class="eq-bar h-2.5"></span>
+                    <span class="eq-bar h-3.5"></span>
+                    <span class="eq-bar h-2"></span>
+                    <span class="eq-bar h-3"></span>
+                    <span class="eq-bar h-1.5"></span>
+                </div>
+                <p id="status-main-text" class="text-xs font-medium text-cyan-200 tracking-wide">Sistema listo</p>
+                <p id="status-sub-text" class="text-[10px] text-slate-400 mt-0.5">Toca el núcleo, el micrófono o escribe abajo</p>
+            </div>
+
+            <!-- BARRA INFERIOR DE ENTRADA -->
+            <div class="w-full max-w-2xl mx-auto px-1 pb-1 z-20">
+                <form id="command-form" onsubmit="handleFormSubmit(event)" class="glass-panel input-glow rounded-full p-1.5 pl-2 flex items-center gap-2 transition-all duration-300">
+                    <!-- Botón de Micrófono -->
+                    <button type="button" id="mic-btn" onclick="toggleVoiceRecognition()" title="Activar micrófono (Voz en español)" class="w-10 h-10 rounded-full bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 flex items-center justify-center text-cyan-300 transition-all shrink-0 relative">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                            <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                            <line x1="12" y1="19" x2="12" y2="23"></line>
+                            <line x1="8" y1="23" x2="16" y2="23"></line>
+                        </svg>
+                    </button>
+
+                    <!-- Campo de texto -->
+                    <input 
+                        type="text" 
+                        id="user-input" 
+                        autocomplete="off"
+                        placeholder="Te escucho... o escribe aquí (ej. 'Pon música de...')" 
+                        class="flex-1 bg-transparent text-sm text-slate-100 placeholder-slate-400/80 focus:outline-none px-2 min-w-0"
+                    />
+
+                    <!-- Controles derechos: Voz TTS + Enviar -->
+                    <div class="flex items-center gap-1 pr-1 shrink-0">
+                        <button type="button" id="tts-btn" onclick="toggleTTS()" title="Activar/Desactivar respuesta por voz" class="p-2 rounded-full text-cyan-300 hover:bg-cyan-500/15 transition-colors">
+                            <svg id="tts-svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                            </svg>
+                        </button>
+                        <button type="submit" title="Enviar mensaje" class="w-9 h-9 rounded-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold flex items-center justify-center transition-all shadow-[0_0_15px_rgba(34,211,238,0.4)]">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="12" y1="19" x2="12" y2="5"></line>
+                                <polyline points="5 12 12 5 19 12"></polyline>
+                            </svg>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- PANEL DERECHO / INFERIOR: CONVERSACIÓN -->
+        <aside id="conversation-panel" class="w-full lg:w-[380px] xl:w-[410px] glass-panel rounded-2xl flex flex-col justify-between p-4 sm:p-5 shrink-0 max-h-[460px] lg:max-h-[calc(100vh-88px)] order-3">
+            <!-- Encabezado del panel -->
+            <div class="flex items-start justify-between pb-3 border-b border-cyan-500/15">
+                <div>
+                    <span class="text-[10px] font-mono uppercase tracking-[0.2em] text-cyan-400/80 block">Conversación</span>
+                    <h2 class="text-lg sm:text-xl font-semibold text-slate-100 mt-0.5">Vamos paso a paso.</h2>
+                </div>
+                <button type="button" onclick="clearConversation()" title="Limpiar historial" class="p-2 rounded-lg text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 transition-all text-xs flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="3 6 5 6 21 6"></polyline>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                    </svg>
+                    <span class="hidden sm:inline">Limpiar</span>
+                </button>
+            </div>
+
+            <!-- Contenedor de mensajes -->
+            <div id="chat-messages" class="flex-1 overflow-y-auto py-4 space-y-4 pr-1 scroll-smooth">
+                <div class="space-y-1.5">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full border border-cyan-400"></span>
+                        <span class="text-[11px] font-mono tracking-wider text-cyan-300 uppercase">AVA</span>
+                        <span class="text-[10px] text-slate-500 ml-auto">Ahora</span>
+                    </div>
+                    <p id="welcome-msg-text" class="text-sm text-slate-200 leading-relaxed pl-4">
+                        Aquí estoy, Andrea. Listo para ayudarte con tus decisiones, buscar datos reales, controlar tu entorno o poner música en YouTube o Spotify.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Pie del panel -->
+            <div class="pt-3 border-t border-cyan-500/15 flex items-center justify-between text-[11px] text-slate-400">
+                <span class="flex items-center gap-1.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+                    Solo esta conversación
+                </span>
+                <span id="smart-home-status" class="font-mono text-cyan-300/80">Hogar: En espera</span>
+            </div>
+        </aside>
+
+    </main>
+
+    <script>
+        // ==========================================
+        // 1. INICIALIZACIÓN Y ESTADO GLOBAL SEGURO
+        // ==========================================
+        const STORAGE_KEY_API = "ava_gemini_api_key";
+        const STORAGE_KEY_USER = "ava_user_name";
+        const STORAGE_KEY_MUSIC = "ava_music_platform";
+        const STORAGE_KEY_VOICE = "ava_voice_name";
+        const STORAGE_KEY_RATE = "ava_voice_rate";
+        const STORAGE_KEY_PITCH = "ava_voice_pitch";
+        const STORAGE_KEY_WH_LIGHTS = "ava_wh_lights";
+        const STORAGE_KEY_WH_HOME = "ava_wh_home";
+        const GEMINI_MODEL = "gemini-3.5-flash-lite";
+
+        function safeGetStorage(key, fallback) {
+            try {
+                const val = localStorage.getItem(key);
+                return val !== null ? val : fallback;
+            } catch (_) {
+                return fallback;
+            }
+        }
+
+        function safeSetStorage(key, value) {
+            try {
+                if (value === null || value === undefined || value === "") {
+                    localStorage.removeItem(key);
+                } else {
+                    localStorage.setItem(key, value);
+                }
+            } catch (_) {}
+        }
+
+        let userApiKey = safeGetStorage(STORAGE_KEY_API, "");
+        let userName = safeGetStorage(STORAGE_KEY_USER, "Andrea");
+        let preferredMusicPlatform = safeGetStorage(STORAGE_KEY_MUSIC, "youtube");
+        let selectedVoiceName = safeGetStorage(STORAGE_KEY_VOICE, "");
+        let voiceRate = parseFloat(safeGetStorage(STORAGE_KEY_RATE, "1.0")) || 1.0;
+        let voicePitch = parseFloat(safeGetStorage(STORAGE_KEY_PITCH, "1.0")) || 1.0;
+        let webhookLightsUrl = safeGetStorage(STORAGE_KEY_WH_LIGHTS, "");
+        let webhookHomeUrl = safeGetStorage(STORAGE_KEY_WH_HOME, "");
+
+        let isListening = false;
+        let isSpeaking = false;
+        let ttsEnabled = true;
+        let currentMode = "trabajar";
+        let recognition = null;
+        let chatHistory = [];
+
+        // ==========================================
+        // 2. RELOJ, SALUDO DINÁMICO Y ESTADO DE CONEXIÓN
+        // ==========================================
+        function updateGreetingAndClock() {
+            const now = new Date();
+            const hours = now.getHours();
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const ampm = hours >= 12 ? 'p.m.' : 'a.m.';
+            const displayHour = hours % 12 || 12;
+
+            const clockEl = document.getElementById('live-clock');
+            if (clockEl) clockEl.textContent = `${displayHour}:${minutes} ${ampm}`;
+
+            const greetingEl = document.getElementById('greeting-title');
+            if (greetingEl) {
+                const nameSuffix = userName ? `, ${userName}.` : ".";
+                if (hours >= 5 && hours < 12) {
+                    greetingEl.textContent = `Buenos días${nameSuffix}`;
+                } else if (hours >= 12 && hours < 19) {
+                    greetingEl.textContent = `Buenas tardes${nameSuffix}`;
+                } else {
+                    greetingEl.textContent = `Buenas noches${nameSuffix}`;
+                }
+            }
+        }
+
+        function updateConnectionUI() {
+            const hasKey = Boolean(userApiKey && userApiKey.trim().length > 10);
+            const statusDot = document.getElementById('status-dot');
+            const statusLabel = document.getElementById('status-label');
+            const pill = document.getElementById('connection-status-pill');
+
+            const modalBanner = document.getElementById('modal-status-banner');
+            const modalDot = document.getElementById('modal-status-dot');
+            const modalText = document.getElementById('modal-status-text');
+
+            if (hasKey) {
+                if (statusDot) statusDot.className = "w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]";
+                if (statusLabel) {
+                    statusLabel.textContent = "Conectada con Gemini";
+                    statusLabel.className = "text-[11px] text-emerald-200 hidden sm:inline";
+                }
+                if (pill) pill.className = "flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950/50 hover:bg-emerald-900/60 border border-emerald-500/30 transition-all cursor-pointer";
+
+                if (modalBanner) {
+                    modalBanner.className = "p-3 rounded-xl bg-emerald-500/10 border border-emerald-400/30 flex items-center justify-between";
+                    modalDot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]";
+                    modalText.className = "text-xs font-medium text-emerald-200";
+                    modalText.textContent = "Conectada con Gemini + Google Search";
+                }
+            } else {
+                if (statusDot) statusDot.className = "w-2 h-2 rounded-full bg-amber-400 animate-pulse";
+                if (statusLabel) {
+                    statusLabel.textContent = "Modo Demo";
+                    statusLabel.className = "text-[11px] text-amber-200/90 hidden sm:inline";
+                }
+                if (pill) pill.className = "flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-950/40 hover:bg-amber-900/50 border border-amber-500/25 transition-all cursor-pointer";
+
+                if (modalBanner) {
+                    modalBanner.className = "p-3 rounded-xl bg-amber-500/10 border border-amber-400/25 flex items-center justify-between";
+                    modalDot.className = "w-2.5 h-2.5 rounded-full bg-amber-400";
+                    modalText.className = "text-xs font-medium text-amber-200";
+                    modalText.textContent = "Sin API Key (Música activa; IA requiere clave)";
+                }
+            }
+        }
+
+        // ==========================================
+        // 3. MODAL DE CONFIGURACIÓN
+        // ==========================================
+        function selectMusicPlatform(platform) {
+            preferredMusicPlatform = platform === 'spotify' ? 'spotify' : 'youtube';
+            const ytBtn = document.getElementById('pref-youtube-btn');
+            const spBtn = document.getElementById('pref-spotify-btn');
+            if (!ytBtn || !spBtn) return;
+
+            if (preferredMusicPlatform === 'youtube') {
+                ytBtn.className = "py-2 px-3 rounded-xl text-xs font-medium border border-cyan-400/50 bg-cyan-500/20 text-cyan-100 flex items-center justify-center gap-1.5 transition-all";
+                spBtn.className = "py-2 px-3 rounded-xl text-xs font-medium border border-cyan-500/20 bg-[#050d17] text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5 transition-all";
+            } else {
+                spBtn.className = "py-2 px-3 rounded-xl text-xs font-medium border border-emerald-400/50 bg-emerald-500/20 text-emerald-100 flex items-center justify-center gap-1.5 transition-all";
+                ytBtn.className = "py-2 px-3 rounded-xl text-xs font-medium border border-cyan-500/20 bg-[#050d17] text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5 transition-all";
+            }
+        }
+
+        function populateVoiceDropdown() {
+            const select = document.getElementById('voice-select');
+            if (!select || !('speechSynthesis' in window)) return;
+            const voices = window.speechSynthesis.getVoices();
+            if (!voices || voices.length === 0) return;
+
+            const spanishVoices = voices.filter(v => v.lang && v.lang.toLowerCase().includes('es'));
+            const listToUse = spanishVoices.length > 0 ? spanishVoices : voices;
+
+            select.innerHTML = '<option value="">Automática (Mejor voz en español)</option>';
+            listToUse.forEach(v => {
+                const opt = document.createElement('option');
+                opt.value = v.name;
+                opt.textContent = `${v.name} (${v.lang})`;
+                if (v.name === selectedVoiceName) opt.selected = true;
+                select.appendChild(opt);
+            });
+        }
+
+        function openSettingsModal() {
+            const modal = document.getElementById('settings-modal');
+            if (!modal) return;
+
+            document.getElementById('gemini-key-input').value = userApiKey;
+            document.getElementById('gemini-key-input').type = "password";
+            document.getElementById('user-name-input').value = userName;
+            document.getElementById('webhook-lights-input').value = webhookLightsUrl;
+            document.getElementById('webhook-home-input').value = webhookHomeUrl;
+            document.getElementById('voice-rate').value = voiceRate;
+            document.getElementById('rate-val').textContent = voiceRate + "x";
+            document.getElementById('voice-pitch').value = voicePitch;
+            document.getElementById('pitch-val').textContent = voicePitch;
+
+            selectMusicPlatform(preferredMusicPlatform);
+            populateVoiceDropdown();
+            document.getElementById('test-result-box').classList.add('hidden');
+            updateConnectionUI();
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeSettingsModal() {
+            const modal = document.getElementById('settings-modal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function toggleKeyVisibility() {
+            const keyInput = document.getElementById('gemini-key-input');
+            if (!keyInput) return;
+            keyInput.type = keyInput.type === "password" ? "text" : "password";
+        }
+
+        function saveSettings() {
+            const keyInput = document.getElementById('gemini-key-input').value.trim();
+            const nameInput = document.getElementById('user-name-input').value.trim();
+            const whLights = document.getElementById('webhook-lights-input').value.trim();
+            const whHome = document.getElementById('webhook-home-input').value.trim();
+            const chosenVoice = document.getElementById('voice-select').value;
+            const chosenRate = parseFloat(document.getElementById('voice-rate').value) || 1.0;
+            const chosenPitch = parseFloat(document.getElementById('voice-pitch').value) || 1.0;
+
+            userName = nameInput || "Andrea";
+            userApiKey = keyInput;
+            webhookLightsUrl = whLights;
+            webhookHomeUrl = whHome;
+            selectedVoiceName = chosenVoice;
+            voiceRate = chosenRate;
+            voicePitch = chosenPitch;
+
+            safeSetStorage(STORAGE_KEY_USER, userName);
+            safeSetStorage(STORAGE_KEY_API, userApiKey);
+            safeSetStorage(STORAGE_KEY_MUSIC, preferredMusicPlatform);
+            safeSetStorage(STORAGE_KEY_VOICE, selectedVoiceName);
+            safeSetStorage(STORAGE_KEY_RATE, String(voiceRate));
+            safeSetStorage(STORAGE_KEY_PITCH, String(voicePitch));
+            safeSetStorage(STORAGE_KEY_WH_LIGHTS, webhookLightsUrl);
+            safeSetStorage(STORAGE_KEY_WH_HOME, webhookHomeUrl);
+
+            updateGreetingAndClock();
+            updateConnectionUI();
+            closeSettingsModal();
+            showToast(userApiKey ? "Configuración guardada • Gemini activo" : "Configuración guardada");
+        }
+
+        function deleteApiKey() {
+            userApiKey = "";
+            safeSetStorage(STORAGE_KEY_API, "");
+            document.getElementById('gemini-key-input').value = "";
+            const resultBox = document.getElementById('test-result-box');
+            resultBox.className = "p-2.5 rounded-xl text-xs border bg-slate-800/70 border-slate-600/40 text-slate-300";
+            resultBox.textContent = "Clave eliminada.";
+            resultBox.classList.remove('hidden');
+            updateConnectionUI();
+            showToast("API key eliminada");
+        }
+
+        async function testGeminiConnection() {
+            const candidateKey = document.getElementById('gemini-key-input').value.trim();
+            const resultBox = document.getElementById('test-result-box');
+            const testBtn = document.getElementById('test-key-btn');
+
+            if (!candidateKey) {
+                resultBox.className = "p-2.5 rounded-xl text-xs border bg-amber-500/10 border-amber-400/30 text-amber-200";
+                resultBox.textContent = "Ingresa una API key de Gemini antes de probar.";
+                resultBox.classList.remove('hidden');
+                return;
+            }
+
+            testBtn.disabled = true;
+            testBtn.textContent = "Probando...";
+
+            try {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(candidateKey)}`;
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: "Responde solo con: OK" }] }]
+                    })
+                });
+
+                if (!response.ok) {
+                    const errData = await response.json().catch(() => ({}));
+                    const errMsg = errData?.error?.message || `Error HTTP ${response.status}`;
+                    throw new Error(errMsg);
+                }
+
+                resultBox.className = "p-2.5 rounded-xl text-xs border bg-emerald-500/15 border-emerald-400/35 text-emerald-200";
+                resultBox.textContent = "✓ Conexión exitosa con Gemini. Pulsa Guardar para aplicarla.";
+                resultBox.classList.remove('hidden');
+            } catch (error) {
+                resultBox.className = "p-2.5 rounded-xl text-xs border bg-rose-500/15 border-rose-400/35 text-rose-200";
+                resultBox.textContent = `✕ Error de conexión: ${error.message}`;
+                resultBox.classList.remove('hidden');
+            } finally {
+                testBtn.disabled = false;
+                testBtn.textContent = "Probar API";
+            }
+        }
+
+        // ==========================================
+        // 4. NÚCLEO HOLOGRÁFICO 3D CON RESPALDO SEGURO
+        // ==========================================
+        let scene, camera, renderer, coreMesh, wireMesh, innerCore;
+        let basePositions = null;
+        let clockThree = null;
+
+        function renderFallbackCore(container) {
+            container.innerHTML = `
+                <div class="fallback-core-orb w-40 h-40 sm:w-52 sm:h-52 rounded-full bg-gradient-to-br from-cyan-300/80 via-cyan-500/60 to-teal-600/80 border-2 border-cyan-200/70 shadow-[0_0_50px_rgba(34,211,238,0.55),inset_0_0_30px_rgba(165,243,252,0.7)] flex items-center justify-center relative">
+                    <div class="w-24 h-24 sm:w-32 sm:h-32 rounded-full border border-cyan-100/40 animate-pulse"></div>
+                </div>
+            `;
+        }
+
+        function initThreeCore() {
+            const container = document.getElementById('three-container');
+            if (!container) return;
+
+            try {
+                if (typeof THREE === 'undefined') {
+                    renderFallbackCore(container);
+                    return;
+                }
+
+                clockThree = new THREE.Clock();
+                scene = new THREE.Scene();
+                const width = container.clientWidth || 240;
+                const height = container.clientHeight || 240;
+
+                camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+                camera.position.z = 4.2;
+
+                renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+                renderer.setSize(width, height);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+                container.innerHTML = '';
+                container.appendChild(renderer.domElement);
+
+                const geometry = new THREE.IcosahedronGeometry(1.18, 4);
+                basePositions = Float32Array.from(geometry.attributes.position.array);
+
+                const material = new THREE.MeshPhysicalMaterial({
+                    color: 0x06b6d4,
+                    emissive: 0x0e7490,
+                    emissiveIntensity: 0.65,
+                    roughness: 0.15,
+                    metalness: 0.1,
+                    transparent: true,
+                    opacity: 0.75
+                });
+
+                coreMesh = new THREE.Mesh(geometry, material);
+                scene.add(coreMesh);
+
+                const wireMat = new THREE.MeshBasicMaterial({
+                    color: 0x67e8f9,
+                    wireframe: true,
+                    transparent: true,
+                    opacity: 0.22
+                });
+                wireMesh = new THREE.Mesh(geometry, wireMat);
+                wireMesh.scale.set(1.02, 1.02, 1.02);
+                scene.add(wireMesh);
+
+                const innerGeo = new THREE.SphereGeometry(0.55, 20, 20);
+                const innerMat = new THREE.MeshBasicMaterial({
+                    color: 0xa5f3fc,
+                    transparent: true,
+                    opacity: 0.45
+                });
+                innerCore = new THREE.Mesh(innerGeo, innerMat);
+                scene.add(innerCore);
+
+                scene.add(new THREE.AmbientLight(0x22d3ee, 0.9));
+
+                const pointLight1 = new THREE.PointLight(0x67e8f9, 2.2, 10);
+                pointLight1.position.set(2.5, 2.5, 3);
+                scene.add(pointLight1);
+
+                const pointLight2 = new THREE.PointLight(0x14b8a6, 1.8, 10);
+                pointLight2.position.set(-2.5, -2, 2);
+                scene.add(pointLight2);
+
+                window.addEventListener('resize', () => {
+                    if (!container || !renderer || !camera) return;
+                    const w = container.clientWidth;
+                    const h = container.clientHeight;
+                    if (w > 0 && h > 0) {
+                        camera.aspect = w / h;
+                        camera.updateProjectionMatrix();
+                        renderer.setSize(w, h);
+                    }
+                });
+
+                animateCore();
+            } catch (err) {
+                renderFallbackCore(container);
+            }
+        }
+
+        function animateCore() {
+            if (!renderer || !scene || !camera) return;
+            requestAnimationFrame(animateCore);
+            const t = clockThree ? clockThree.getElapsedTime() : performance.now() * 0.001;
+
+            if (coreMesh && basePositions) {
+                const pos = coreMesh.geometry.attributes.position;
+                const amp = isSpeaking ? 0.24 : (isListening ? 0.19 : 0.11);
+                const speed = isSpeaking ? 3.8 : (isListening ? 2.8 : 1.5);
+
+                for (let i = 0; i < pos.count; i++) {
+                    const ix = i * 3;
+                    const x = basePositions[ix];
+                    const y = basePositions[ix + 1];
+                    const z = basePositions[ix + 2];
+
+                    const wave = Math.sin(x * 2.6 + t * speed) * Math.cos(y * 2.4 + t * speed * 0.85) * Math.sin(z * 2.6 + t * 1.1);
+                    const scale = 1 + wave * amp;
+
+                    pos.array[ix] = x * scale;
+                    pos.array[ix + 1] = y * scale;
+                    pos.array[ix + 2] = z * scale;
+                }
+                pos.needsUpdate = true;
+                coreMesh.geometry.computeVertexNormals();
+
+                coreMesh.rotation.y += isSpeaking ? 0.016 : 0.006;
+                coreMesh.rotation.z = Math.sin(t * 0.5) * 0.15;
+                if (wireMesh) wireMesh.rotation.copy(coreMesh.rotation);
+
+                if (innerCore) {
+                    const innerPulse = 1 + Math.sin(t * (isSpeaking ? 8 : 3)) * 0.12;
+                    innerCore.scale.set(innerPulse, innerPulse, innerPulse);
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // ==========================================
+        // 5. DETECCIÓN Y BÚSQUEDA DE MÚSICA (YOUTUBE / SPOTIFY)
+        // ==========================================
+        function detectMusicIntent(rawInput) {
+            const text = rawInput.trim();
+            const lower = text.toLowerCase();
+
+            // Patrones naturales en español para poner o buscar música/canciones/artistas
+            const triggerRegex = /^(?:ava[,\s]*)?(?:por favor[,\s]*)?(?:pon(?:me|er)?|reproduc(?:e|ir|e\s+a|e\s+la\s+canci[oó]n\s+de|e\s+m[uú]sica\s+de)?|escuchar|busca(?:r)?\s+(?:la\s+)?(?:canci[oó]n|m[uú]sica|tema|artista)|quiero\s+escuchar|coloca(?:r)?\s+(?:m[uú]sica|la\s+canci[oó]n)?)\b/i;
+
+            if (!triggerRegex.test(lower)) {
+                return null;
+            }
+
+            // Detectar si el usuario especificó explícitamente YouTube o Spotify
+            let platform = preferredMusicPlatform;
+            if (/\b(?:en|por|con)\s+spotify\b/i.test(lower)) {
+                platform = 'spotify';
+            } else if (/\b(?:en|por|con)\s+youtube(?:\s+music)?\b/i.test(lower)) {
+                platform = 'youtube';
+            }
+
+            // Limpiar verbos iniciales y sufijos de plataforma para extraer la consulta musical limpia
+            let query = text
+                .replace(/^(?:ava[,\s]*)?(?:por favor[,\s]*)?/i, '')
+                .replace(/^(?:pon(?:me|er)?|reproduc(?:e|ir)|escuchar|busca(?:r)?|quiero\s+escuchar|coloca(?:r)?)\s+(?:a\s+|la\s+canci[oó]n\s+de\s+|m[uú]sica\s+de\s+)?/i, '')
+                .replace(/^(?:la\s+canci[oó]n|el\s+tema|m[uú]sica|algo)\s+(?:de\s+|del\s+)?/i, '')
+                .replace(/\s+(?:en|por|con)\s+(?:spotify|youtube(?:\s+music)?)\s*[.!?]*$/i, '')
+                .replace(/[.!?]+$/, '')
+                .trim();
+
+            if (!query) {
+                query = "música para concentrarse";
+            }
+
+            const encodedQuery = encodeURIComponent(query);
+            const youtubeUrl = `https://www.youtube.com/results?search_query=${encodedQuery}`;
+            const spotifyUrl = `https://open.spotify.com/search/${encodedQuery}`;
+            const primaryUrl = platform === 'spotify' ? spotifyUrl : youtubeUrl;
+            const platformLabel = platform === 'spotify' ? 'Spotify' : 'YouTube';
+
+            return {
+                query,
+                platform,
+                platformLabel,
+                primaryUrl,
+                youtubeUrl,
+                spotifyUrl
+            };
+        }
+
+        function executeMusicSearch(musicIntent) {
+            // Intentar abrir automáticamente en una nueva pestaña
+            try {
+                window.open(musicIntent.primaryUrl, '_blank', 'noopener,noreferrer');
+            } catch (_) {}
+
+            const replyText = `Buscando "${musicIntent.query}" en ${musicIntent.platformLabel}. Si el navegador bloqueó la pestaña automática, usa los botones de acceso directo abajo.`;
+
+            appendAvaResponse(replyText, null, [], false, musicIntent);
+            updateSmartHomeIndicators({ routineName: `Música: ${musicIntent.query}` });
+
+            if (ttsEnabled) {
+                speakText(`Buscando ${musicIntent.query} en ${musicIntent.platformLabel}.`);
+            } else {
+                updateVisualState('idle');
+            }
+        }
+
+        // ==========================================
+        // 6. RECONOCIMIENTO Y SÍNTESIS DE VOZ
+        // ==========================================
+        function initSpeechRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) return;
+
+            recognition = new SpeechRecognition();
+            recognition.lang = 'es-ES';
+            recognition.interimResults = true;
+            recognition.continuous = false;
+
+            recognition.onstart = () => {
+                isListening = true;
+                updateVisualState('listening');
+            };
+
+            recognition.onresult = (event) => {
+                let interimTranscript = '';
+                let finalTranscript = '';
+
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    if (event.results[i].isFinal) {
+                        finalTranscript += event.results[i][0].transcript;
+                    } else {
+                        interimTranscript += event.results[i][0].transcript;
+                    }
+                }
+
+                const inputEl = document.getElementById('user-input');
+                if (interimTranscript && inputEl) {
+                    inputEl.value = interimTranscript;
+                }
+                if (finalTranscript) {
+                    if (inputEl) inputEl.value = '';
+                    processUserMessage(finalTranscript.trim());
+                }
+            };
+
+            recognition.onerror = (event) => {
+                isListening = false;
+                updateVisualState('idle');
+                if (event.error === 'not-allowed') {
+                    showToast('Permiso de micrófono bloqueado. Ábrelo en HTTPS o escribe abajo.');
+                }
+            };
+
+            recognition.onend = () => {
+                isListening = false;
+                if (!isSpeaking) {
+                    updateVisualState('idle');
+                }
+            };
+        }
+
+        function toggleVoiceRecognition() {
+            if (window.speechSynthesis && window.speechSynthesis.speaking) {
+                window.speechSynthesis.cancel();
+                isSpeaking = false;
+            }
+
+            if (!recognition) {
+                showToast('Tu navegador no soporta micrófono directo. Escribe abajo.');
+                const inputEl = document.getElementById('user-input');
+                if (inputEl) inputEl.focus();
+                return;
+            }
+
+            if (isListening) {
+                recognition.stop();
+            } else {
+                try {
+                    recognition.start();
+                } catch (_) {
+                    recognition.stop();
+                }
+            }
+        }
+
+        function speakText(text) {
+            if (!ttsEnabled || !('speechSynthesis' in window)) return;
+
+            try {
+                window.speechSynthesis.cancel();
+                const cleanText = text.replace(/[\u{1F600}-\u{1F6FF}|\u{2600}-\u{26FF}|\u{2700}-\u{27BF}]/gu, '');
+                const utterance = new SpeechSynthesisUtterance(cleanText);
+                utterance.lang = 'es-ES';
+                utterance.rate = voiceRate;
+                utterance.pitch = voicePitch;
+
+                const voices = window.speechSynthesis.getVoices();
+                let chosen = null;
+                if (selectedVoiceName) {
+                    chosen = voices.find(v => v.name === selectedVoiceName);
+                }
+                if (!chosen) {
+                    chosen = voices.find(v => v.lang && v.lang.includes('es') && (v.name.includes('Google') || v.name.includes('Microsoft') || v.name.includes('Monica') || v.name.includes('Paulina')))
+                          || voices.find(v => v.lang && v.lang.includes('es'));
+                }
+                if (chosen) utterance.voice = chosen;
+
+                utterance.onstart = () => {
+                    isSpeaking = true;
+                    updateVisualState('speaking');
+                };
+                utterance.onend = () => {
+                    isSpeaking = false;
+                    updateVisualState('idle');
+                };
+                utterance.onerror = () => {
+                    isSpeaking = false;
+                    updateVisualState('idle');
+                };
+
+                window.speechSynthesis.speak(utterance);
+            } catch (_) {
+                isSpeaking = false;
+                updateVisualState('idle');
+            }
+        }
+
+        function testAvaVoice() {
+            const tempRate = parseFloat(document.getElementById('voice-rate').value) || 1.0;
+            const tempPitch = parseFloat(document.getElementById('voice-pitch').value) || 1.0;
+            const tempVoice = document.getElementById('voice-select').value;
+            voiceRate = tempRate;
+            voicePitch = tempPitch;
+            selectedVoiceName = tempVoice;
+            const prevTts = ttsEnabled;
+            ttsEnabled = true;
+            speakText(`Hola ${userName}, así suena mi voz configurada.`);
+            ttsEnabled = prevTts;
+        }
+
+        function toggleTTS() {
+            ttsEnabled = !ttsEnabled;
+            const svgEl = document.getElementById('tts-svg');
+            if (svgEl) {
+                svgEl.style.opacity = ttsEnabled ? '1' : '0.35';
+            }
+
+            if (!ttsEnabled && 'speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                isSpeaking = false;
+                updateVisualState('idle');
+            }
+            showToast(ttsEnabled ? 'Voz de AVA activada' : 'Voz de AVA silenciada');
+        }
+
+        function updateVisualState(state) {
+            const visualizer = document.getElementById('voice-visualizer');
+            const mainText = document.getElementById('status-main-text');
+            const subText = document.getElementById('status-sub-text');
+            const micBtn = document.getElementById('mic-btn');
+            const coreWrapper = document.getElementById('core-wrapper');
+
+            if (!visualizer || !mainText || !subText || !micBtn || !coreWrapper) return;
+
+            visualizer.classList.remove('listening', 'speaking');
+            coreWrapper.classList.remove('core-active');
+            micBtn.classList.remove('bg-cyan-500', 'text-slate-950', 'shadow-[0_0_20px_rgba(34,211,238,0.7)]');
+            micBtn.classList.add('bg-cyan-500/15', 'text-cyan-300');
+
+            if (state === 'listening') {
+                visualizer.classList.add('listening');
+                coreWrapper.classList.add('core-active');
+                mainText.textContent = "Te escucho...";
+                subText.textContent = "Micrófono activo • Habla con naturalidad";
+                micBtn.classList.remove('bg-cyan-500/15', 'text-cyan-300');
+                micBtn.classList.add('bg-cyan-500', 'text-slate-950', 'shadow-[0_0_20px_rgba(34,211,238,0.7)]');
+            } else if (state === 'thinking') {
+                coreWrapper.classList.add('core-active');
+                mainText.textContent = "Procesando contexto...";
+                subText.textContent = "AVA está analizando tu solicitud";
+            } else if (state === 'speaking') {
+                visualizer.classList.add('speaking');
+                coreWrapper.classList.add('core-active');
+                mainText.textContent = "AVA respondiendo...";
+                subText.textContent = "Voz activa";
+            } else {
+                mainText.textContent = "Sistema listo";
+                subText.textContent = "Toca el núcleo, el micrófono o escribe abajo";
+            }
+        }
+
+        // ==========================================
+        // 7. WEBHOOKS HOGAR + GEMINI API CON GOOGLE SEARCH
+        // ==========================================
+        async function triggerHomeWebhookIfConfigured(userMessage) {
+            const lower = userMessage.toLowerCase();
+            let targetUrl = "";
+            let label = "";
+
+            if (/(prend|encend|activ).*(luz|luces|iluminaci[oó]n)/i.test(lower) && webhookLightsUrl) {
+                targetUrl = webhookLightsUrl;
+                label = "Prender luces";
+            } else if (/modo\s+casa/i.test(lower) && webhookHomeUrl) {
+                targetUrl = webhookHomeUrl;
+                label = "Modo casa";
+            }
+
+            if (!targetUrl) return null;
+
+            try {
+                await fetch(targetUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: label, timestamp: new Date().toISOString() })
+                });
+                return `Webhook enviado (${label})`;
+            } catch (_) {
+                return `Intento de webhook (${label})`;
+            }
+        }
+
+        function getCurrentSystemDateTimeString() {
+            const now = new Date();
+            return now.toLocaleString('es-CO', {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                timeZoneName: 'short'
+            });
+        }
+
+        function parseGeminiStructuredOutput(rawText, groundingMetadata) {
+            let parsed = null;
+            try {
+                const cleaned = rawText
+                    .replace(/^```json\s*/i, '')
+                    .replace(/^```\s*/i, '')
+                    .replace(/```$/i, '')
+                    .trim();
+                parsed = JSON.parse(cleaned);
+            } catch (_) {
+                parsed = null;
+            }
+
+            let sources = [];
+            if (groundingMetadata && Array.isArray(groundingMetadata.groundingChunks)) {
+                sources = groundingMetadata.groundingChunks
+                    .map(chunk => ({
+                        uri: chunk.web?.uri,
+                        title: chunk.web?.title
+                    }))
+                    .filter(s => s.uri && s.title);
+            } else if (groundingMetadata && Array.isArray(groundingMetadata.groundingAttributions)) {
+                sources = groundingMetadata.groundingAttributions
+                    .map(attr => ({
+                        uri: attr.web?.uri,
+                        title: attr.web?.title
+                    }))
+                    .filter(s => s.uri && s.title);
+            }
+
+            if (parsed && typeof parsed.reply === 'string') {
+                return {
+                    reply: parsed.reply,
+                    action: parsed.action || null,
+                    sources
+                };
+            }
+
+            return {
+                reply: rawText.trim(),
+                action: null,
+                sources
+            };
+        }
+
+        async function callGeminiAssistant(userMessage) {
+            if (!userApiKey || userApiKey.trim().length < 10) {
+                return {
+                    reply: "Para preguntas generales o búsquedas en Google necesito tu API key de Gemini. Toca el ícono de engranaje para pegarla y guardarla. (Los comandos de música en YouTube y Spotify ya funcionan sin API key).",
+                    action: null,
+                    sources: [],
+                    isError: true
+                };
+            }
+
+            const currentDateTime = getCurrentSystemDateTimeString();
+
+            const systemInstruction = `Eres AVA, una asistente virtual inteligente estilo Jarvis, elegante, concisa y proactiva en español. Te diriges a ${userName}.
+Fecha y hora actual del sistema del usuario: ${currentDateTime}.
+Usa siempre esta fecha y hora actual como referencia para calcular años, épocas, edades o eventos recientes.
+Cuando necesites información histórica, fechas, épocas, datos verificables o noticias recientes, utiliza la herramienta de búsqueda de Google (google_search).
+Responde SIEMPRE en español, de forma clara y natural (2 a 4 oraciones concisas para que suene fluida al hablar).
+Devuelve preferiblemente un JSON válido con esta estructura:
+{
+  "reply": "Tu respuesta conversacional para el usuario",
+  "action": null o {
+    "title": "Nombre corto de la acción (ej. Iluminación Principal, Modo casa)",
+    "detail": "Detalle breve de ejecución",
+    "routineName": "Nombre de la rutina ejecutada"
+  }
+}`;
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(userApiKey.trim())}`;
+
+            const contents = [
+                ...chatHistory.slice(-6),
+                { role: "user", parts: [{ text: userMessage }] }
+            ];
+
+            const payload = {
+                contents: contents,
+                tools: [{ google_search: {} }],
+                systemInstruction: {
+                    parts: [{ text: systemInstruction }]
+                }
+            };
+
+            const delays = [1000, 2000];
+            let lastErrorMessage = "Error desconocido al contactar con Gemini API.";
+
+            for (let attempt = 0; attempt <= delays.length; attempt++) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    const data = await response.json().catch(() => ({}));
+
+                    if (!response.ok) {
+                        const apiMsg = data?.error?.message || `Error HTTP ${response.status}`;
+                        throw new Error(apiMsg);
+                    }
+
+                    const candidate = data?.candidates?.[0];
+                    const rawText = candidate?.content?.parts
+                        ?.map(p => p.text)
+                        .filter(Boolean)
+                        .join("\n");
+
+                    if (!rawText) {
+                        const blockReason = data?.promptFeedback?.blockReason || candidate?.finishReason || "Respuesta vacía";
+                        throw new Error(`Gemini no devolvió texto (${blockReason}).`);
+                    }
+
+                    const groundingMetadata = candidate?.groundingMetadata || null;
+                    return parseGeminiStructuredOutput(rawText, groundingMetadata);
+                } catch (err) {
+                    lastErrorMessage = err?.message || String(err);
+                    if (attempt < delays.length) {
+                        await new Promise(res => setTimeout(res, delays[attempt]));
+                    }
+                }
+            }
+
+            return {
+                reply: `Error de Gemini API: ${lastErrorMessage}`,
+                action: null,
+                sources: [],
+                isError: true
+            };
+        }
+
+        // ==========================================
+        // 8. PROCESAMIENTO DE MENSAJES Y RENDERIZADO
+        // ==========================================
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            const input = document.getElementById('user-input');
+            if (!input) return;
+            const text = input.value.trim();
+            if (!text) return;
+            input.value = '';
+            processUserMessage(text);
+        }
+
+        function triggerQuickCommand(cmd) {
+            processUserMessage(cmd);
+        }
+
+        async function processUserMessage(text) {
+            appendUserBubble(text);
+            updateVisualState('thinking');
+
+            // 1. Verificar primero si es un comando de música (YouTube / Spotify)
+            const musicIntent = detectMusicIntent(text);
+            if (musicIntent) {
+                executeMusicSearch(musicIntent);
+                return;
+            }
+
+            // 2. Verificar si dispara algún webhook configurado del hogar
+            const webhookStatus = await triggerHomeWebhookIfConfigured(text);
+
+            // 3. Consultar a Gemini API con Google Search y fecha actual
+            chatHistory.push({ role: "user", parts: [{ text }] });
+            const result = await callGeminiAssistant(text);
+
+            if (!result.isError) {
+                chatHistory.push({ role: "model", parts: [{ text: result.reply }] });
+            } else {
+                chatHistory.pop();
+            }
+
+            if (webhookStatus && !result.action) {
+                result.action = {
+                    title: webhookStatus,
+                    detail: "Señal enviada a tu automatización de Google Home.",
+                    routineName: webhookStatus
+                };
+            }
+
+            appendAvaResponse(result.reply, result.action, result.sources, Boolean(result.isError), null);
+
+            if (result.action) {
+                updateSmartHomeIndicators(result.action);
+            }
+
+            if (ttsEnabled && !result.isError) {
+                speakText(result.reply);
+            } else {
+                updateVisualState('idle');
+            }
+        }
+
+        function appendUserBubble(text) {
+            const container = document.getElementById('chat-messages');
+            if (!container) return;
+            const wrapper = document.createElement('div');
+            wrapper.className = "flex flex-col items-end space-y-1";
+
+            wrapper.innerHTML = `
+                <div class="max-w-[88%] px-3.5 py-2.5 rounded-2xl rounded-tr-sm bg-[#0f253d] border border-cyan-500/25 text-xs sm:text-sm text-cyan-50 shadow-sm">
+                    ${escapeHTML(text)}
+                </div>
+            `;
+            container.appendChild(wrapper);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function appendAvaResponse(replyText, actionObj, sources = [], isError = false, musicIntent = null) {
+            const container = document.getElementById('chat-messages');
+            if (!container) return;
+            const clockEl = document.getElementById('live-clock');
+            const nowStr = clockEl ? clockEl.textContent : 'Ahora';
+            const wrapper = document.createElement('div');
+            wrapper.className = "space-y-2";
+
+            // Tarjeta de botones directos de música (YouTube y Spotify)
+            let musicCardHTML = '';
+            if (musicIntent) {
+                musicCardHTML = `
+                    <div class="ml-4 p-3 rounded-xl bg-[#071422]/90 border border-cyan-500/30 space-y-2">
+                        <div class="flex items-center justify-between text-[11px] text-cyan-300 font-medium">
+                            <span>🎵 Búsqueda: "${escapeHTML(musicIntent.query)}"</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 pt-0.5">
+                            <a href="${escapeHTML(musicIntent.youtubeUrl)}" target="_blank" rel="noopener noreferrer" class="py-2 px-2.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-100 border border-rose-400/35 text-[11px] font-medium text-center transition-all">
+                                ▶ Abrir en YouTube
+                            </a>
+                            <a href="${escapeHTML(musicIntent.spotifyUrl)}" target="_blank" rel="noopener noreferrer" class="py-2 px-2.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-100 border border-emerald-400/35 text-[11px] font-medium text-center transition-all">
+                                🎧 Abrir en Spotify
+                            </a>
+                        </div>
+                    </div>
+                `;
+            }
+
+            let actionCardHTML = '';
+            if (actionObj && actionObj.title) {
+                const cardId = 'card-' + Date.now();
+                actionCardHTML = `
+                    <div id="${cardId}" class="ml-4 p-3 rounded-xl bg-[#071422]/90 border border-cyan-500/25 space-y-2 shadow-inner">
+                        <div class="flex items-center gap-1.5 text-[11px] font-medium text-cyan-300">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                            <span>Solicitud aceptada</span>
+                        </div>
+                        <div class="text-[11px] text-slate-300 font-mono">
+                            ${escapeHTML(actionObj.title)}
+                        </div>
+                        <div class="text-[11px] text-slate-400">
+                            ${escapeHTML(actionObj.detail || '¿La rutina tuvo efecto?')}
+                        </div>
+                        <div class="flex items-center gap-2 pt-1">
+                            <button type="button" onclick="confirmActionCard('${cardId}', true)" class="flex-1 py-1.5 px-2.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/35 text-[11px] font-medium transition-all">
+                                Sí se activó
+                            </button>
+                            <button type="button" onclick="confirmActionCard('${cardId}', false)" class="flex-1 py-1.5 px-2.5 rounded-lg bg-slate-800/70 hover:bg-slate-700/70 text-slate-300 border border-slate-600/30 text-[11px] font-medium transition-all">
+                                No se activó
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            let sourcesHTML = '';
+            if (Array.isArray(sources) && sources.length > 0) {
+                const uniqueSources = sources.slice(0, 3);
+                const links = uniqueSources.map(src =>
+                    `<a href="${escapeHTML(src.uri)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-950/70 hover:bg-cyan-900/70 text-[10px] text-cyan-300 border border-cyan-500/25 truncate max-w-[200px]">🔍 ${escapeHTML(src.title)}</a>`
+                ).join('');
+                sourcesHTML = `<div class="pl-4 pt-1 flex flex-wrap gap-1.5">${links}</div>`;
+            }
+
+            const textStyle = isError
+                ? "text-xs sm:text-sm text-rose-200 bg-rose-950/40 border border-rose-500/30 rounded-xl p-2.5 ml-4 leading-relaxed"
+                : "text-xs sm:text-sm text-slate-200 leading-relaxed pl-4";
+
+            wrapper.innerHTML = `
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full border ${isError ? 'border-rose-400' : 'border-cyan-400'}"></span>
+                    <span class="text-[11px] font-mono tracking-wider ${isError ? 'text-rose-300' : 'text-cyan-300'} uppercase">AVA</span>
+                    <span class="text-[10px] text-slate-500 ml-auto">${nowStr}</span>
+                </div>
+                <p class="${textStyle}">
+                    ${escapeHTML(replyText)}
+                </p>
+                ${musicCardHTML}
+                ${sourcesHTML}
+                ${actionCardHTML}
+            `;
+
+            container.appendChild(wrapper);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function confirmActionCard(cardId, success) {
+            const card = document.getElementById(cardId);
+            if (!card) return;
+            const buttonsDiv = card.querySelector('.flex.items-center.gap-2');
+            if (buttonsDiv) {
+                buttonsDiv.innerHTML = success
+                    ? `<span class="text-[11px] text-emerald-400">✓ Confirmado por el usuario</span>`
+                    : `<span class="text-[11px] text-amber-400">↻ Revisa la URL de tu webhook en Configuración</span>`;
+            }
+        }
+
+        function updateSmartHomeIndicators(actionObj) {
+            const statusEl = document.getElementById('smart-home-status');
+            const badgeText = document.getElementById('context-badge-text');
+            if (statusEl) statusEl.textContent = `Hogar: ${actionObj.routineName || 'Activo'}`;
+            if (badgeText) badgeText.textContent = actionObj.routineName || 'Rutina ejecutada';
+        }
+
+        function clearConversation() {
+            chatHistory = [];
+            const container = document.getElementById('chat-messages');
+            if (!container) return;
+            container.innerHTML = `
+                <div class="space-y-1.5">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full border border-cyan-400"></span>
+                        <span class="text-[11px] font-mono tracking-wider text-cyan-300 uppercase">AVA</span>
+                        <span class="text-[10px] text-slate-500 ml-auto">Reiniciado</span>
+                    </div>
+                    <p class="text-sm text-slate-200 leading-relaxed pl-4">
+                        Historial despejado. ¿Qué deseas hacer o escuchar ahora?
+                    </p>
+                </div>
+            `;
+            showToast('Conversación limpiada');
+        }
+
+        // ==========================================
+        // 9. PESTAÑAS SUPERIORES Y NAVEGACIÓN
+        // ==========================================
+        function switchMode(mode) {
+            currentMode = mode;
+            const tabTrabajar = document.getElementById('tab-trabajar');
+            const tabPresentar = document.getElementById('tab-presentar');
+            const subtitle = document.getElementById('greeting-subtitle');
+            const panel = document.getElementById('conversation-panel');
+
+            const activeClasses = ['bg-cyan-500/20', 'text-cyan-200', 'border-cyan-400/40', 'shadow-[0_0_15px_rgba(34,211,238,0.2)]'];
+            const inactiveClasses = ['text-slate-400', 'hover:text-slate-200', 'border-transparent'];
+
+            if (mode === 'trabajar') {
+                tabTrabajar.classList.add(...activeClasses);
+                tabTrabajar.classList.remove(...inactiveClasses);
+                tabPresentar.classList.remove(...activeClasses);
+                tabPresentar.classList.add(...inactiveClasses);
+                subtitle.textContent = "Tu próxima decisión, con contexto.";
+                panel.classList.remove('lg:opacity-40');
+            } else {
+                tabPresentar.classList.add(...activeClasses);
+                tabPresentar.classList.remove(...inactiveClasses);
+                tabTrabajar.classList.remove(...activeClasses);
+                tabTrabajar.classList.add(...inactiveClasses);
+                subtitle.textContent = "Modo presentación activo • Enfoque visual limpio.";
+                panel.classList.add('lg:opacity-40');
+                showToast('Modo Presentar activado');
+            }
+        }
+
+        function setActiveNav(btn, label) {
+            document.querySelectorAll('.nav-btn').forEach(b => {
+                b.classList.remove('active', 'bg-cyan-500/15', 'text-cyan-300', 'border', 'border-cyan-400/30');
+                b.classList.add('text-slate-400');
+            });
+            btn.classList.add('active', 'bg-cyan-500/15', 'text-cyan-300', 'border', 'border-cyan-400/30');
+            btn.classList.remove('text-slate-400');
+            showToast(label);
+        }
+
+        function showToast(message) {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            toast.className = "px-4 py-1.5 rounded-full glass-panel border-cyan-400/40 text-xs text-cyan-100 shadow-lg transition-all duration-300";
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-6px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 2400);
+        }
+
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = String(str ?? '');
+            return div.innerHTML;
+        }
+
+        // ==========================================
+        // 10. ARRANQUE INMEDIATO Y SEGURO
+        // ==========================================
+        function bootAvaApp() {
+            updateGreetingAndClock();
+            updateConnectionUI();
+            setInterval(updateGreetingAndClock, 15000);
+            initThreeCore();
+            initSpeechRecognition();
+
+            const modal = document.getElementById('settings-modal');
+            if (modal) {
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) closeSettingsModal();
+                });
+            }
+
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.getVoices();
+                window.speechSynthesis.onvoiceschanged = populateVoiceDropdown;
+            }
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', bootAvaApp);
+        } else {
+            bootAvaApp();
+        }
+    </script>
+</body>
+</html>
